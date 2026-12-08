@@ -1,6 +1,4 @@
-
 <?php
-
 session_start();
 
 // Pastikan borang dihantar menggunakan POST
@@ -58,7 +56,7 @@ if ($data['tujuan'] == '') {
     $errors['tujuan'] = "Sila nyatakan tujuan permohonan.";
 }
 
-// IF ADA ERROR
+// JIKA ADA ERROR
 if (!empty($errors)) {
 
     $_SESSION['old_input'] = $data;

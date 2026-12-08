@@ -1,8 +1,7 @@
-
-<?php
+ <?php
 session_start();
 
-// Function to avoid HTML injection mwahahaha
+// Function to avoid HTML injection
 function clean($value) {
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
@@ -18,15 +17,15 @@ $data = [
 
 $errors = [];
 
-// Pilih sumber data 
+// Pilih sumber data
 $view = $_GET['view'] ?? 'session';
 
-// Ambil data from SESSION
+// Ambil data daripada SESSION
 if ($view == 'session' && isset($_SESSION['permohonan'])) {
     $data = array_merge($data, $_SESSION['permohonan']);
 }
 
-// Ambil data from COOKIES
+// Ambil data daripada COOKIES
 elseif ($view == 'cookies' && isset($_COOKIE['permohonan'])) {
     $cookieData = json_decode($_COOKIE['permohonan'], true);
 
@@ -35,7 +34,7 @@ elseif ($view == 'cookies' && isset($_COOKIE['permohonan'])) {
     }
 }
 
-// Ambil data from MYSQL
+// Ambil data daripada MYSQL
 elseif ($view == 'mysql') {
     $conn = new mysqli("localhost", "root", "", "sistem_permohonan");
 
@@ -52,7 +51,7 @@ elseif ($view == 'mysql') {
     }
 }
 
-// Ambil semula input dan error if valid fail
+// Ambil semula input dan error jika validasi gagal
 if (isset($_SESSION['old_input'])) {
     $data = array_merge($data, $_SESSION['old_input']);
     $errors = $_SESSION['errors'] ?? [];
@@ -69,7 +68,7 @@ if (isset($_SESSION['old_input'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Borang Permohonan</title>
+    <title>Borang Permohonan Sewa Laptop</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           rel="stylesheet">
@@ -79,7 +78,7 @@ if (isset($_SESSION['old_input'])) {
 
 <div class="container mt-4">
 
-    <! 3 button >
+    <!-- 3 BUTTON -->
     <div class="d-flex justify-content-end gap-2 mb-4">
 
         <a href="index.php?view=session"
@@ -99,7 +98,7 @@ if (isset($_SESSION['old_input'])) {
 
     </div>
 
-    <!tajuk borang>
+    <!-- TAJUK BORANG -->
     <div class="card shadow-sm">
 
         <div class="card-body">
@@ -112,6 +111,7 @@ if (isset($_SESSION['old_input'])) {
 
                 <h5 class="mb-3">Butiran Permohonan</h5>
 
+                <!-- NAMA PENUH -->
                 <div class="mb-3">
 
                     <label class="form-label">
@@ -132,6 +132,7 @@ if (isset($_SESSION['old_input'])) {
 
                 </div>
 
+                <!-- NO IC -->
                 <div class="mb-3">
 
                     <label class="form-label">
@@ -153,6 +154,7 @@ if (isset($_SESSION['old_input'])) {
 
                 </div>
 
+                <!-- EMAIL -->
                 <div class="mb-3">
 
                     <label class="form-label">
@@ -173,6 +175,7 @@ if (isset($_SESSION['old_input'])) {
 
                 </div>
 
+                <!-- NO TELEFON -->
                 <div class="mb-3">
 
                     <label class="form-label">
@@ -193,6 +196,7 @@ if (isset($_SESSION['old_input'])) {
 
                 </div>
 
+                <!-- TUJUAN PERMOHONAN -->
                 <div class="mb-3">
 
                     <label class="form-label">
@@ -212,6 +216,7 @@ if (isset($_SESSION['old_input'])) {
 
                 </div>
 
+                <!-- SUBMIT -->
                 <div class="d-grid">
 
                     <button type="submit"
