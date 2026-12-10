@@ -1,133 +1,169 @@
-
 <?php
+
 session_start();
 
-// Get form input
-$nama_penuh = trim($_POST['nama_penuh'] ?? '');
-$no_ic = trim($_POST['no_ic'] ?? '');
-$email = trim($_POST['email'] ?? '');
-$no_telefon = trim($_POST['no_telefon'] ?? '');
-$tujuan = trim($_POST['tujuan'] ?? '');
+// Database connection
+$host = "localhost";
+$dbname = "permohonan_db";
+$username = "root";
+$password = "";
 
-// Store input in an array
+// Receive form data
 $data = [
-    'nama_penuh' => $nama_penuh,
-    'no_ic' => $no_ic,
-    'email' => $email,
-    'no_telefon' => $no_telefon,
-    'tujuan' => $tujuan
+    "nama" => trim($_POST['nama'] ?? ''),
+    "ic" => trim($_POST['ic'] ?? ''),
+    "email" => trim($_POST['email'] ?? ''),
+    "tarikh" => trim($_POST['tarikh'] ?? ''),
+    "sebab" => trim($_POST['sebab'] ?? '')
 ];
 
-// Validation
 $errors = [];
 
-if (empty($nama_penuh)) {
-    $errors[] = "Nama penuh diperlukan.";
+// Validate Full Name
+if ($data['nama'] == "") {
+
+    $errors['nama'] = "Please enter your full name.";
+
 }
 
-if (empty($no_ic)) {
-    $errors[] = "No. IC diperlukan.";
+// Validate Identity Card Number
+if ($data['ic'] == "") {
+
+    $errors['ic'] = "Please enter your identity card number.";
+
+} elseif (!preg_match('/^[0-9]+$/', $data['ic'])) {
+
+    $errors['ic'] = "Identity card number must contain numbers only.";
+
+} elseif (strlen($data['ic']) != 12) {
+
+    $errors['ic'] = "Identity card number must be exactly 12 digits.";
+
 }
 
-if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = "Email tidak sah.";
+// Validate Email
+if ($data['email'] == "") {
+
+    $errors['email'] = "Please enter your email address.";
+
+} elseif (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+
+    $errors['email'] = "Your email address is incomplete or invalid.";
+
 }
 
-if (empty($no_telefon)) {
-    $errors[] = "No. telefon diperlukan.";
-}
+// Validate Application Date
+if ($data['tarikh'] == "") {
 
-if (empty($tujuan)) {
-    $errors[] = "Tujuan permohonan diperlukan.";
-}
-
-// If validation fails
-if (!empty($errors)) {
-
-    $_SESSION['old_input'] = $data;
-    $_SESSION['errors'] = $errors;
-
-    header("Location: index.php");
-    exit;
-}
-
-// Save into SESSION
-$_SESSION['permohonan'] = $data;
-
-// Save into COOKIES
-setcookie(
-    'permohonan',
-    json_encode($data),
-    time() + (86400 * 7),
-    '/'
-);
-
-// Save into MYSQL
-$conn = new mysqli(
-    "localhost",
-    "root",
-    "",
-    "sistem_permohonan"
-);
-
-if ($conn->connect_error) {
-
-    $_SESSION['old_input'] = $data;
-    $_SESSION['errors'] = ["Database connection failed."];
-
-    header("Location: index.php");
-    exit;
-}
-
-$sql = "INSERT INTO permohonan
-        (id, nama_penuh, no_ic, email, no_telefon, tujuan)
-        VALUES (1, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-        nama_penuh = VALUES(nama_penuh),
-        no_ic = VALUES(no_ic),
-        email = VALUES(email),
-        no_telefon = VALUES(no_telefon),
-        tujuan = VALUES(tujuan)";
-
-$stmt = $conn->prepare($sql);
-
-if (!$stmt) {
-    $_SESSION['old_input'] = $data;
-    $_SESSION['errors'] = ["Unable to prepare database query."];
-
-    $conn->close();
-    header("Location: index.php");
-    exit;
-}
-
-$stmt->bind_param(
-    "sssss",
-    $nama_penuh,
-    $no_ic,
-    $email,
-    $no_telefon,
-    $tujuan
-);
-
-if ($stmt->execute()) {
-
-    // Successful submission
-    $_SESSION['success'] = true;
-
-    $stmt->close();
-    $conn->close();
-
-    header("Location: index.php");
-    exit;
+    $errors['tarikh'] = "Please select an application date.";
 
 } else {
 
-    $_SESSION['old_input'] = $data;
-    $_SESSION['errors'] = ["Failed to save application."];
+    $date = DateTime::createFromFormat(
+        '!Y-m-d',
+        $data['tarikh']
+    );
 
-    $stmt->close();
-    $conn->close();
+    if (!$date || $date->format('Y-m-d') !== $data['tarikh']) {
+
+        $errors['tarikh'] = "Please enter a valid date.";
+
+    }
+
+}
+
+// Validate Reason
+if ($data['sebab'] == "") {
+
+    $errors['sebab'] = "Please state your reason for application.";
+
+}
+
+// If there are validation errors
+if (!empty($errors)) {
+
+    $_SESSION['errors'] = $errors;
+    $_SESSION['old'] = $data;
 
     header("Location: index.php");
-    exit;
+    exit();
+
 }
+
+try {
+
+    // Connect to database
+    $pdo = new PDO(
+        "mysql:host=$host;dbname=$dbname;charset=utf8mb4",
+        $username,
+        $password,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
+        ]
+    );
+
+    // Check existing record
+    $check = $pdo->prepare(
+        "SELECT id FROM permohonan WHERE id = 1"
+    );
+
+    $check->execute();
+
+    if ($check->fetch()) {
+
+        // UPDATE existing application
+        $sql = "UPDATE permohonan SET
+                nama = ?,
+                ic = ?,
+                email = ?,
+                tarikh = ?,
+                sebab = ?
+                WHERE id = 1";
+
+    } else {
+
+        // INSERT first application
+        $sql = "INSERT INTO permohonan
+                (id, nama, ic, email, tarikh, sebab)
+                VALUES (1, ?, ?, ?, ?, ?)";
+
+    }
+
+    $stmt = $pdo->prepare($sql);
+
+    $stmt->execute([
+        $data['nama'],
+        $data['ic'],
+        $data['email'],
+        $data['tarikh'],
+        $data['sebab']
+    ]);
+
+    // Save data into SESSION
+    $_SESSION['permohonan'] = $data;
+
+    // Save data into COOKIES for 3 minutes
+    setcookie(
+        'permohonan',
+        json_encode($data),
+        [
+            'expires' => time() + 180,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]
+    );
+
+    $_SESSION['message'] = "Application successfully saved.";
+
+} catch (PDOException $e) {
+
+    $_SESSION['message'] = "Unable to save application. Please check the database.";
+
+}
+
+// Return to index.php
+header("Location: index.php?view=session");
+exit();
+
+?>
