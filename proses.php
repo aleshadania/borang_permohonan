@@ -1,62 +1,47 @@
+
 <?php
 session_start();
 
-// Pastikan borang dihantar menggunakan POST
-if ($_SERVER['REQUEST_METHOD'] != 'POST') {
-    header("Location: index.php");
-    exit;
-}
+// Get form input
+$nama_penuh = trim($_POST['nama_penuh'] ?? '');
+$no_ic = trim($_POST['no_ic'] ?? '');
+$email = trim($_POST['email'] ?? '');
+$no_telefon = trim($_POST['no_telefon'] ?? '');
+$tujuan = trim($_POST['tujuan'] ?? '');
 
-// Ambil data daripada borang
+// Store input in an array
 $data = [
-    'nama_penuh' => trim($_POST['nama_penuh'] ?? ''),
-    'no_ic' => trim($_POST['no_ic'] ?? ''),
-    'email' => trim($_POST['email'] ?? ''),
-    'no_telefon' => trim($_POST['no_telefon'] ?? ''),
-    'tujuan' => trim($_POST['tujuan'] ?? '')
+    'nama_penuh' => $nama_penuh,
+    'no_ic' => $no_ic,
+    'email' => $email,
+    'no_telefon' => $no_telefon,
+    'tujuan' => $tujuan
 ];
 
-// ARRAY UNTUK ERROR
+// Validation
 $errors = [];
 
-// VALIDASI NAMA
-if ($data['nama_penuh'] == '') {
-    $errors['nama_penuh'] = "Sila isi nama penuh.";
+if (empty($nama_penuh)) {
+    $errors[] = "Nama penuh diperlukan.";
 }
 
-// VALIDASI IC
-if ($data['no_ic'] == '') {
-    $errors['no_ic'] = "Sila isi nombor kad pengenalan.";
-}
-elseif (!ctype_digit($data['no_ic'])) {
-    $errors['no_ic'] = "Nombor kad pengenalan mestilah angka semata-mata.";
-}
-elseif (strlen($data['no_ic']) != 12) {
-    $errors['no_ic'] = "Nombor kad pengenalan mestilah 12 digit.";
+if (empty($no_ic)) {
+    $errors[] = "No. IC diperlukan.";
 }
 
-// VALIDASI EMAIL
-if ($data['email'] == '') {
-    $errors['email'] = "Sila isi alamat e-mel.";
-}
-elseif (!filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-    $errors['email'] = "E-mel anda tidak lengkap atau tidak sah.";
+if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors[] = "Email tidak sah.";
 }
 
-// VALIDASI TELEFON
-if ($data['no_telefon'] == '') {
-    $errors['no_telefon'] = "Sila isi nombor telefon.";
-}
-elseif (!ctype_digit($data['no_telefon'])) {
-    $errors['no_telefon'] = "Nombor telefon mestilah angka semata-mata.";
+if (empty($no_telefon)) {
+    $errors[] = "No. telefon diperlukan.";
 }
 
-// VALIDASI TUJUAN
-if ($data['tujuan'] == '') {
-    $errors['tujuan'] = "Sila nyatakan tujuan permohonan.";
+if (empty($tujuan)) {
+    $errors[] = "Tujuan permohonan diperlukan.";
 }
 
-// JIKA ADA ERROR
+// If validation fails
 if (!empty($errors)) {
 
     $_SESSION['old_input'] = $data;
@@ -66,82 +51,83 @@ if (!empty($errors)) {
     exit;
 }
 
-// 1. SIMPAN DALAM SESSION
+// Save into SESSION
 $_SESSION['permohonan'] = $data;
 
-// 2. SIMPAN DALAM COOKIES
+// Save into COOKIES
 setcookie(
     'permohonan',
     json_encode($data),
-    time() + 120,
+    time() + (86400 * 7),
     '/'
 );
 
-// 3. SIMPAN DALAM MYSQL
-$conn = new mysqli("localhost", "root", "", "sistem_permohonan");
-
-if ($conn->connect_error) {
-    die("Database connection failed: " . $conn->connect_error);
-}
-
-// Semak sama ada rekod sudah wujud
-$check = $conn->query(
-    "SELECT id FROM permohonan WHERE id = 1"
+// Save into MYSQL
+$conn = new mysqli(
+    "localhost",
+    "root",
+    "",
+    "sistem_permohonan"
 );
 
-if ($check->num_rows == 0) {
+if ($conn->connect_error) {
 
-    // Kali pertama: INSERT
-    $stmt = $conn->prepare(
-        "INSERT INTO permohonan
+    $_SESSION['old_input'] = $data;
+    $_SESSION['errors'] = ["Database connection failed."];
+
+    header("Location: index.php");
+    exit;
+}
+
+$sql = "INSERT INTO permohonan
         (id, nama_penuh, no_ic, email, no_telefon, tujuan)
-        VALUES (1, ?, ?, ?, ?, ?)"
-    );
+        VALUES (1, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+        nama_penuh = VALUES(nama_penuh),
+        no_ic = VALUES(no_ic),
+        email = VALUES(email),
+        no_telefon = VALUES(no_telefon),
+        tujuan = VALUES(tujuan)";
 
-    $stmt->bind_param(
-        "sssss",
-        $data['nama_penuh'],
-        $data['no_ic'],
-        $data['email'],
-        $data['no_telefon'],
-        $data['tujuan']
-    );
+$stmt = $conn->prepare($sql);
 
-    $stmt->execute();
+if (!$stmt) {
+    $_SESSION['old_input'] = $data;
+    $_SESSION['errors'] = ["Unable to prepare database query."];
 
-}
-else {
-
-    // Seterusnya: UPDATE
-    $stmt = $conn->prepare(
-        "UPDATE permohonan SET
-        nama_penuh = ?,
-        no_ic = ?,
-        email = ?,
-        no_telefon = ?,
-        tujuan = ?
-        WHERE id = 1"
-    );
-
-    $stmt->bind_param(
-        "sssss",
-        $data['nama_penuh'],
-        $data['no_ic'],
-        $data['email'],
-        $data['no_telefon'],
-        $data['tujuan']
-    );
-
-    $stmt->execute();
-
+    $conn->close();
+    header("Location: index.php");
+    exit;
 }
 
-// Tutup database
-$stmt->close();
-$conn->close();
+$stmt->bind_param(
+    "sssss",
+    $nama_penuh,
+    $no_ic,
+    $email,
+    $no_telefon,
+    $tujuan
+);
 
-// Kembali ke borang
-header("Location: index.php?view=session");
-exit;
+if ($stmt->execute()) {
 
-?>
+    // Successful submission
+    $_SESSION['success'] = true;
+
+    $stmt->close();
+    $conn->close();
+
+    header("Location: index.php");
+    exit;
+
+} else {
+
+    $_SESSION['old_input'] = $data;
+    $_SESSION['errors'] = ["Failed to save application."];
+
+    $stmt->close();
+    $conn->close();
+
+    header("Location: index.php");
+    exit;
+}
