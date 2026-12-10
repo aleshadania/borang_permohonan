@@ -1,103 +1,63 @@
-<?php
+ <?php
 session_start();
 
-$host = "localhost";
-$dbname = "permohonan_db";
-$username = "root";
-$password = "";
+// Function to avoid HTML injection
+function clean($value) {
+    return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
+}
 
+// Data kosong sebagai default
 $data = [
-    "nama" => "",
-    "ic" => "",
-    "email" => "",
-    "tarikh" => "",
-    "sebab" => ""
+    'nama_penuh' => '',
+    'no_ic' => '',
+    'email' => '',
+    'no_telefon' => '',
+    'tujuan' => ''
 ];
 
 $errors = [];
-$message = "";
 
+// Pilih sumber data
 $view = $_GET['view'] ?? 'session';
 
-// Display messages
-if (isset($_SESSION['message'])) {
-    $message = $_SESSION['message'];
-    unset($_SESSION['message']);
+// Ambil data daripada SESSION
+if ($view == 'session' && isset($_SESSION['permohonan'])) {
+    $data = array_merge($data, $_SESSION['permohonan']);
 }
 
-// Display validation errors and previous input
-if (isset($_SESSION['errors'])) {
+// Ambil data daripada COOKIES
+elseif ($view == 'cookies' && isset($_COOKIE['permohonan'])) {
+    $cookieData = json_decode($_COOKIE['permohonan'], true);
 
-    $errors = $_SESSION['errors'];
-    $data = $_SESSION['old'];
-
-    unset($_SESSION['errors']);
-    unset($_SESSION['old']);
-
-} else {
-
-    try {
-
-        // SESSION
-        if ($view == "session") {
-
-            if (isset($_SESSION['permohonan'])) {
-                $data = $_SESSION['permohonan'];
-            }
-
-        }
-
-        // COOKIES
-        elseif ($view == "cookies") {
-
-            if (isset($_COOKIE['permohonan'])) {
-
-                $cookieData = json_decode(
-                    $_COOKIE['permohonan'], true
-                );
-
-                if (is_array($cookieData)) {
-                    $data = array_merge($data, $cookieData);
-                }
-            }
-
-        }
-
-        // MYSQL
-        elseif ($view == "mysql") {
-
-            $pdo = new PDO(
-                "mysql:host=$host;dbname=$dbname;charset=utf8mb4",
-                $username,
-                $password
-            );
-
-            $stmt = $pdo->query(
-                "SELECT * FROM permohonan WHERE id = 1"
-            );
-
-            $result = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if ($result) {
-                $data = array_merge($data, $result);
-            }
-
-        }
-
-    } catch (PDOException $e) {
-
-        $message = "Unable to connect to the database.";
-
+    if (is_array($cookieData)) {
+        $data = array_merge($data, $cookieData);
     }
 }
 
-// Secure output
-function clean($value) {
-    return htmlspecialchars(
-        (string)$value,
-        ENT_QUOTES,
-        'UTF-8'
-    );
+// Ambil data daripada MYSQL
+elseif ($view == 'mysql') {
+    $conn = new mysqli("localhost", "root", "", "sistem_permohonan");
+
+    if (!$conn->connect_error) {
+        $result = $conn->query(
+            "SELECT * FROM permohonan WHERE id = 1"
+        );
+
+        if ($result && $result->num_rows > 0) {
+            $data = array_merge($data, $result->fetch_assoc());
+        }
+
+        $conn->close();
+    }
 }
 
+// Ambil semula input dan error jika validasi gagal
+if (isset($_SESSION['old_input'])) {
+    $data = array_merge($data, $_SESSION['old_input']);
+    $errors = $_SESSION['errors'] ?? [];
+
+    unset($_SESSION['old_input']);
+    unset($_SESSION['errors']);
+}
 require 'borang.view.php';
+?>
