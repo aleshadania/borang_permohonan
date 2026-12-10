@@ -1,12 +1,10 @@
  <?php
 session_start();
 
-// Function to avoid HTML injection
 function clean($value) {
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-// Data kosong sebagai default
 $data = [
     'nama_penuh' => '',
     'no_ic' => '',
@@ -17,15 +15,12 @@ $data = [
 
 $errors = [];
 
-// Pilih sumber data
 $view = $_GET['view'] ?? 'session';
 
-// Ambil data daripada SESSION
 if ($view == 'session' && isset($_SESSION['permohonan'])) {
     $data = array_merge($data, $_SESSION['permohonan']);
 }
 
-// Ambil data daripada COOKIES
 elseif ($view == 'cookies' && isset($_COOKIE['permohonan'])) {
     $cookieData = json_decode($_COOKIE['permohonan'], true);
 
@@ -34,7 +29,6 @@ elseif ($view == 'cookies' && isset($_COOKIE['permohonan'])) {
     }
 }
 
-// Ambil data daripada MYSQL
 elseif ($view == 'mysql') {
     $conn = new mysqli("localhost", "root", "", "sistem_permohonan");
 
@@ -51,7 +45,6 @@ elseif ($view == 'mysql') {
     }
 }
 
-// Ambil semula input dan error jika validasi gagal
 if (isset($_SESSION['old_input'])) {
     $data = array_merge($data, $_SESSION['old_input']);
     $errors = $_SESSION['errors'] ?? [];
